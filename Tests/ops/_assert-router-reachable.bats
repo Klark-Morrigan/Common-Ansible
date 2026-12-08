@@ -41,40 +41,111 @@ teardown() {
 }
 
 @test "exits non-zero when the router IP argument is missing" {
+
+    # ARRANGE
+    expectedError="router IP required"
+
+    # ACT
     run "${BASH_BIN}" "${PROBE}"
+
+    # ASSERT
     [ "${status}" -ne 0 ]
-    [[ "${output}" == *"router IP required"* ]]
+    [[ "${output}" == *"${expectedError}"* ]]
 }
 
 @test "reachable: TCP open and a healthy banner exits 0" {
+
+    # ARRANGE
+    expectedLine="router reachable (TCP + SSH banner OK at 192.168.1.5:2222)."
+
+    # ACT
     run "${BASH_BIN}" "${PROBE}" 192.168.1.5 2222
+
+    # ASSERT
     [ "${status}" -eq 0 ]
-    [[ "${output}" == *"router reachable"* ]]
-    [[ "${output}" == *"192.168.1.5:2222"* ]]
+    [[ "${output}" == *"${expectedLine}"* ]]
 }
 
 @test "a Permission-denied banner counts as reachable (auth is not exercised)" {
-    SSH_STUB_BANNER="sshprobe@router: Permission denied (publickey)." \
-        run "${BASH_BIN}" "${PROBE}" 192.168.1.5 2222
+
+    # ARRANGE
+    expectedLine="router reachable"
+    stubBanner="sshprobe@router: Permission denied (publickey)."
+
+    # ACT
+    SSH_STUB_BANNER="${stubBanner}" run "${BASH_BIN}" "${PROBE}" 192.168.1.5 2222
+
+    # ASSERT
     [ "${status}" -eq 0 ]
-    [[ "${output}" == *"router reachable"* ]]
+    [[ "${output}" == *"${expectedLine}"* ]]
 }
 
 @test "TCP connect failure is reported as ROUTER UNREACHABLE and exits 1" {
+
+    # ARRANGE
+    expectedLine="ROUTER UNREACHABLE - TCP connect to 192.168.1.5:2222 failed."
+
+    # ACT
     NC_STUB_EXIT=1 run "${BASH_BIN}" "${PROBE}" 192.168.1.5 2222
+
+    # ASSERT
     [ "${status}" -eq 1 ]
-    [[ "${output}" == *"ROUTER UNREACHABLE"* ]]
+    [[ "${output}" == *"${expectedLine}"* ]]
+}
+
+# A portproxy accepts before it connects onward, so a failed connect through
+# one never implicates the router. The firewall allow is the first suspect.
+@test "TCP connect failure names the host firewall allow for the port first" {
+
+    # ARRANGE
+    expectedAdvice="Windows Firewall inbound allow for TCP/2222"
+
+    # ACT
+    NC_STUB_EXIT=1 run "${BASH_BIN}" "${PROBE}" 192.168.1.5 2222
+
+    # ASSERT
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"${expectedAdvice}"* ]]
+}
+
+# The same probe gates direct routes, where a failed connect does mean the
+# router.
+@test "TCP connect failure still names the router for a direct route" {
+
+    # ARRANGE
+    expectedAdvice="On a direct route: the router is down or not routable from here."
+
+    # ACT
+    NC_STUB_EXIT=1 run "${BASH_BIN}" "${PROBE}" 192.168.1.5 22
+
+    # ASSERT
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"${expectedAdvice}"* ]]
 }
 
 @test "TCP open but a banner-exchange timeout is reported as SSH BANNER FAILED and exits 1" {
-    SSH_STUB_BANNER="ssh: connect to host 192.168.1.5 port 2222: Connection timed out during banner exchange" \
-        run "${BASH_BIN}" "${PROBE}" 192.168.1.5 2222
+
+    # ARRANGE
+    expectedLine="ROUTER SSH BANNER FAILED at 192.168.1.5:2222"
+    stubBanner="ssh: connect to host 192.168.1.5 port 2222: Connection timed out during banner exchange"
+
+    # ACT
+    SSH_STUB_BANNER="${stubBanner}" run "${BASH_BIN}" "${PROBE}" 192.168.1.5 2222
+
+    # ASSERT
     [ "${status}" -eq 1 ]
-    [[ "${output}" == *"SSH BANNER FAILED"* ]]
+    [[ "${output}" == *"${expectedLine}"* ]]
 }
 
 @test "defaults to port 22 when no port argument is given" {
+
+    # ARRANGE
+    expectedEndpoint="192.168.1.5:22"
+
+    # ACT
     run "${BASH_BIN}" "${PROBE}" 192.168.1.5
+
+    # ASSERT
     [ "${status}" -eq 0 ]
-    [[ "${output}" == *"192.168.1.5:22"* ]]
+    [[ "${output}" == *"${expectedEndpoint}"* ]]
 }
