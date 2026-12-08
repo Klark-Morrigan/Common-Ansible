@@ -7,7 +7,8 @@
 # UNREACHABLE, and only after exhausting its per-host connect-retry
 # budget (~136s). Probing the same hop here localises the failure to a
 # segment - TCP reachability vs SSH banner - in seconds and lets the
-# caller abort before the playbook pays that cost.
+# caller abort before the playbook pays that cost. Run from WSL, it also
+# crosses the host's Windows Firewall, which no host-side probe can.
 #
 # Boundary: nc + ssh, the same tools the ProxyCommand uses, so the probe
 # traverses the exact path. Auth is deliberately NOT exercised - a
@@ -29,13 +30,20 @@ probe_port="${2:-22}"
 
 log_info "probing router reachability at ${router_ip}:${probe_port} ..."
 
-# Segment 1: TCP. A failure here means the connection never reaches the
-# router sshd at all (the relay is not delivering).
+# Segment 1: TCP. What a failure means depends on the route. Through a host
+# netsh portproxy, the host's IP Helper accepts the connection BEFORE it
+# connects onward to the router, so a down router or a stale onward hop
+# passes this stage and fails at the banner instead. A failure here is then
+# the controller -> host listener hop: the host firewall dropping it, or no
+# portproxy on the port. On a direct route it is the router itself.
 if ! nc -z -w5 "${router_ip}" "${probe_port}" 2>/dev/null; then
     log_err "ROUTER UNREACHABLE - TCP connect to ${router_ip}:${probe_port} failed."
-    echo "  Segment: controller -> host portproxy -> router. The relay is not" >&2
-    echo "  delivering (the router sshd never sees the connection). This is the" >&2
-    echo "  portproxy/relay or router-readiness segment, not Ansible." >&2
+    echo "  Through a host portproxy: the host listener refused or dropped the" >&2
+    echo "  connection, before any hop to the router. Check first the host's" >&2
+    echo "  Windows Firewall inbound allow for TCP/${probe_port}, then that the" >&2
+    echo "  portproxy rule exists. Set-RouterSshRelay lays both." >&2
+    echo "  On a direct route: the router is down or not routable from here." >&2
+    echo "  Not an Ansible fault." >&2
     exit 1
 fi
 
