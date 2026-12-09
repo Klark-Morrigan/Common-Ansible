@@ -839,9 +839,9 @@ STUB
     run "${BASH_BIN}" "${TEST_REPO}/ops/_run-playbook.sh" playbooks/_noop.yml
     [ "${status}" -eq 0 ]
     # ROUTER_PORT is unset on this path (no WSL portproxy rewrite), so the
-    # orchestrator passes the static IP and the default 22.
+    # orchestrator passes the static IP, the default 22 and the direct route.
     trace="$(cat "${TRACE_FILE}")"
-    [[ "${trace}" == *"assert-router-reachable:192.168.1.5 22"* ]]
+    [[ "${trace}" == *"assert-router-reachable:192.168.1.5 22 direct"* ]]
 }
 
 @test "router reachability failure aborts the bridge before ansible-playbook" {
@@ -957,5 +957,6 @@ STUB
     [[ "${trace}" == *"stage-host-fileserver:ROUTER_IP=192.168.1.5"* ]]
     # ... while the SSH consumers route through the portproxy endpoint.
     [[ "${trace}" == *"build-inventory:ROUTER_IP=192.168.1.5:ROUTER_SSH_HOST=127.0.0.1:ROUTER_PORT=2222"* ]]
-    [[ "${trace}" == *"assert-router-reachable:127.0.0.1 2222"* ]]
+    # The probe is told it goes through the relay, so its advice fits that route.
+    [[ "${trace}" == *"assert-router-reachable:127.0.0.1 2222 relay"* ]]
 }

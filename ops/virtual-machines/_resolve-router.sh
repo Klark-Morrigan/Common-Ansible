@@ -141,6 +141,10 @@ resolve_router() {
     # ICS NAT to work around) and on WSL hosts without a matching
     # portproxy rule (ROUTER_SSH_HOST stays equal to ROUTER_IP, the
     # direct path).
+    # Which route the SSH endpoint ends up on. The reachability probe needs
+    # it: a failure through the portproxy and one straight to the router call
+    # for different repairs.
+    local route="direct"
     local portproxy_port target_ip wsl_gateway
     if grep -qi microsoft /proc/version 2>/dev/null; then
         log_info "WSL detected; discovering host netsh portproxy rule for ${ROUTER_IP}:22 ..."
@@ -162,6 +166,7 @@ resolve_router() {
             ROUTER_SSH_HOST="${target_ip}"
             ROUTER_PORT="${portproxy_port}"
             export ROUTER_PORT
+            route="relay"
         fi
     fi
 
@@ -179,6 +184,6 @@ resolve_router() {
     # Router reachability pre-flight. A non-zero exit (unreachable) aborts
     # the bridge under the caller's set -e - before ansible-playbook spends
     # its ~136s per-host connect-retry budget on a hop already proved broken.
-    # The helper's stderr names the failed segment.
-    "${router_dir}/_assert-router-reachable.sh" "${ROUTER_SSH_HOST}" "${ROUTER_PORT:-22}"
+    # The helper's stderr names the failed segment and the repair for this route.
+    "${router_dir}/_assert-router-reachable.sh" "${ROUTER_SSH_HOST}" "${ROUTER_PORT:-22}" "${route}"
 }

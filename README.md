@@ -369,6 +369,9 @@ compose, the orchestrator itself) stay at the `ops/` root:
   builder and host-file-server staging, and runs the reachability
   pre-flight via
   [`ops/virtual-machines/_assert-router-reachable.sh`](ops/virtual-machines/_assert-router-reachable.sh).
+  It tells the probe which route the endpoint is on, `relay` (through the portproxy) or `direct`,
+  so a failure prints the repair for that route alone:
+  through a portproxy a refused connect points at the host's firewall allow, never at the router.
   Sourced (not exec'd) because it must set those env vars in the
   bridge's own shell and never route the router password through a
   child's stdout. A no-op on single-switch fleets.
