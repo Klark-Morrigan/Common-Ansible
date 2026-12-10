@@ -4,8 +4,8 @@
 # consumers can pin this repo's reusable workflows / composite actions
 # by tag. Thin shim to Common-Automation's publish-version-tags.sh,
 # which holds the engine. Unlike the run-* / fix-permissions shims it
-# does NOT set COMMON_AUTOMATION_TARGET_REPO: that variable is read by
-# the COMMON_AUTOMATION_TARGET_REPO-aware engines, but
+# does NOT set CONSUMER_REPO_PATH: that variable is read by
+# the CONSUMER_REPO_PATH-aware engines, but
 # publish-version-tags.sh operates on the current git repo's
 # origin/master, so we cd into this repo first and forward the version
 # argument ("$@"; the engine prompts when it is omitted). Common-
